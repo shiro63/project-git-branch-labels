@@ -1,0 +1,17 @@
+<idea-plugin>
+    <id>local.goland.project-git-branch-labels</id>
+    <name>Project Git Branch Labels</name>
+    <version>1.1.0</version>
+    <vendor>Local Tools</vendor>
+    <idea-version since-build="262" until-build="262.*"/>
+    <depends>com.intellij.modules.platform</depends>
+    <depends>Git4Idea</depends>
+    <description>Shows the local Git branch beside repository roots and files in the Project tree, including nested repositories in a single GoLand project. Branch names have stable colors. An amber dot after the label marks uncommitted files. A detached HEAD shows the short commit ID.</description>
+    <extensions defaultExtensionNs="com.intellij">
+        <projectViewNodeDecorator implementation="local.branchlabels.BranchLabels"/>
+    </extensions>
+    <projectListeners>
+        <listener class="local.branchlabels.BranchRefresh" topic="git4idea.repo.GitRepositoryChangeListener"/>
+        <listener class="local.branchlabels.BranchRefresh" topic="com.intellij.dvcs.repo.VcsRepositoryMappingListener"/>
+    </projectListeners>
+</idea-plugin>
