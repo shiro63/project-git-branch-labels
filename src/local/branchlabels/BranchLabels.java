@@ -3,6 +3,7 @@ package local.branchlabels;
 import com.intellij.ide.projectView.PresentationData;
 import com.intellij.ide.projectView.ProjectViewNode;
 import com.intellij.ide.projectView.ProjectViewNodeDecorator;
+import com.intellij.openapi.module.Module;
 import com.intellij.openapi.project.DumbAware;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vcs.FileStatus;
@@ -18,6 +19,9 @@ import git4idea.repo.GitRepository;
 import git4idea.repo.GitRepositoryManager;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.Objects;
+import java.util.function.Function;
+
 public final class BranchLabels implements ProjectViewNodeDecorator, DumbAware {
     @Override
     public void decorate(@NotNull ProjectViewNode<?> node, @NotNull PresentationData presentation) {
@@ -28,6 +32,8 @@ public final class BranchLabels implements ProjectViewNodeDecorator, DumbAware {
             file = item.getVirtualFile();
         } else if (value instanceof VirtualFile virtualFile) {
             file = virtualFile;
+        } else if (value instanceof Project || value instanceof Module) {
+            file = node.getVirtualFile();
         } else {
             return;
         }
@@ -36,7 +42,8 @@ public final class BranchLabels implements ProjectViewNodeDecorator, DumbAware {
             return;
         }
 
-        GitRepository repository = GitRepositoryManager.getInstance(project).getRepositoryForFileQuick(file);
+        GitRepositoryManager manager = GitRepositoryManager.getInstance(project);
+        GitRepository repository = manager.getRepositoryForFileQuick(file);
         if (repository == null || (file.isDirectory() && !file.equals(repository.getRoot()))) {
             return;
         }
@@ -48,7 +55,30 @@ public final class BranchLabels implements ProjectViewNodeDecorator, DumbAware {
                     ? GitStageTrackerKt.status(index, repository.getRoot(), file) : null;
             dirty = hasUncommittedChanges(status, staged);
         }
-        decorateFile(presentation, file, repository, dirty);
+        GitRepository top = outermostRepository(repository, manager::getRepositoryForFileQuick);
+        decorateFile(presentation, file, repository, top, dirty);
+    }
+
+    static GitRepository outermostRepository(GitRepository repository, Function<VirtualFile, GitRepository> lookup) {
+        VirtualFile parent = repository.getRoot().getParent();
+        while (parent != null) {
+            GitRepository outer = lookup.apply(parent);
+            if (outer == null || outer.getRoot().equals(repository.getRoot())) {
+                break;
+            }
+            repository = outer;
+            parent = outer.getRoot().getParent();
+        }
+        return repository;
+    }
+
+    private static boolean sameHead(GitRepository repository, GitRepository top) {
+        String branch = repository.getCurrentBranchName();
+        String topBranch = top.getCurrentBranchName();
+        if (branch == null && topBranch == null) {
+            return Objects.equals(repository.getCurrentRevision(), top.getCurrentRevision());
+        }
+        return Objects.equals(branch, topBranch);
     }
 
     static boolean hasUncommittedChanges(FileStatus status, GitFileStatus staged) {
@@ -63,24 +93,37 @@ public final class BranchLabels implements ProjectViewNodeDecorator, DumbAware {
                 || status == FileStatus.MERGED_WITH_PROPERTY_CONFLICTS;
     }
 
-    static void decorateFile(PresentationData presentation, VirtualFile file, GitRepository repository, boolean dirty) {
-        String label = repository.getCurrentBranchName();
-        boolean detached = label == null;
-        if (detached) {
-            String revision = repository.getCurrentRevision();
-            if (revision == null || revision.isEmpty()) {
-                return;
+    static void decorateFile(PresentationData presentation, VirtualFile file, GitRepository repository,
+                             GitRepository top, boolean dirty) {
+        boolean directory = file.isDirectory();
+        if (directory && (repository != top || !file.equals(repository.getRoot()))) {
+            return;
+        }
+        String label = null;
+        SimpleTextAttributes color = SimpleTextAttributes.GRAYED_ATTRIBUTES;
+        if (directory || (repository != top && !sameHead(repository, top))) {
+            label = repository.getCurrentBranchName();
+            if (label != null) {
+                color = BranchColors.forBranch(label);
+            } else {
+                String revision = repository.getCurrentRevision();
+                if (revision != null && !revision.isEmpty()) {
+                    label = revision.substring(0, Math.min(8, revision.length()));
+                }
             }
-            label = revision.substring(0, Math.min(8, revision.length()));
+        }
+        if (label == null && !dirty) {
+            return;
         }
 
         if (presentation.getColoredText().isEmpty()) {
             String name = presentation.getPresentableText();
             presentation.addText(name != null ? name : file.getName(), SimpleTextAttributes.REGULAR_ATTRIBUTES);
         }
-        SimpleTextAttributes color = detached ? SimpleTextAttributes.GRAYED_ATTRIBUTES : BranchColors.forBranch(label);
-        presentation.addText("  [" + label + "]", color);
-        if (dirty) {
+        if (label != null) {
+            presentation.addText("  [" + label + "]", color);
+        }
+        if (dirty && !directory) {
             presentation.addText(" ●", BranchColors.DIRTY);
         }
     }

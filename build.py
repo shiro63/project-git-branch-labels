@@ -9,7 +9,7 @@ root = Path(__file__).resolve().parent
 ide = Path(os.environ.get("GOLAND_CONTENTS", "/Applications/GoLand.app/Contents"))
 sdk = sorted((ide / "lib").glob("*.jar")) + sorted((ide / "plugins/vcs-git/lib").rglob("*.jar"))
 javac = ide / "jbr/Contents/Home/bin/javac"
-archive = root / "Project-Git-Branch-Labels-1.1.0.zip"
+archive = root / "Project-Git-Branch-Labels-1.2.0.zip"
 with tempfile.TemporaryDirectory() as temp:
     work = Path(temp)
     classes = work / "classes"

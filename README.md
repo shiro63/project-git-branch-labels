@@ -1,19 +1,22 @@
 # Project Git Branch Labels
 
-在 GoLand 的项目树中查看每个本地 Git 仓库及其文件所在的分支。同一个窗口可以打开多个仓库的上级目录。
+在 GoLand 项目树中，每个最外层 Git 仓库的文件夹显示当前分支。同一窗口里并列的仓库各自显示。嵌套仓库与最外层分支不同时，标签显示在该嵌套仓库的文件名后。
 
 ```text
-inventory             [feature-one]
-  Example.go          [feature-one] ●
-  Reader.go           [feature-one]
-gateway               [release]
+workspace/
+  inventory/  [feature-one]
+    Example.go ●
+    Reader.go
+    shared/
+      Types.go  [release] ●
+  gateway/  [main]
 ```
 
-同名分支使用相同的文字颜色。圆点位于分支标签右侧，表示文件有未提交的改动，包括未跟踪、已暂存和未暂存的更改。已忽略的文件和普通目录不显示圆点。分离 HEAD 时显示提交号的前八位。插件使用 IDE 提供的本地 Git 数据和文件状态，无需配置远端账户。
+示例中，`shared` 是嵌套 Git 仓库。切回 `feature-one` 后，`Types.go` 的分支标签消失，未提交圆点保留。同名分支使用相同颜色。圆点显示在文件名或分支标签的右侧，涵盖未跟踪、已暂存和未暂存的文件。分离 HEAD 时使用提交号的前八位显示，两边都处于分离 HEAD 时按完整提交号比较。插件读取 GoLand 识别的本地 Git 仓库及文件状态。
 
 ## 安装与升级
 
-适用于 GoLand 2026.2（262 系列）。[下载安装包](./Project-Git-Branch-Labels-1.1.0.zip)，在“设置 → 插件 → 齿轮 → 从磁盘安装插件”中选择 ZIP，按 IDE 提示完成安装。已有 1.0.0 用户可以通过同一路径升级。
+适用于 GoLand 2026.2（262 系列）。[下载安装包](./Project-Git-Branch-Labels-1.2.0.zip)，在“设置 → 插件 → 齿轮 → 从磁盘安装插件”中选择 ZIP，按 IDE 提示完成安装。已有旧版可通过同一路径升级。
 
 ## 本地构建
 
